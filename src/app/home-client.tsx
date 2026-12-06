@@ -16,13 +16,14 @@ import {
   Layers3,
   Menu,
   Network,
-  Search,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+
 import type { Domain, Lesson } from "@/lib/content/schema";
+import GlobalSearch from "@/components/search/GlobalSearch";
 
 interface HomeClientProps {
   domains: Domain[];
@@ -86,7 +87,6 @@ export default function HomeClient({
   domains,
   lessons,
 }: HomeClientProps) {
-  const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [mobileMenu, setMobileMenu] = useState(false);
 
@@ -138,42 +138,22 @@ export default function HomeClient({
     [domains, lessons],
   );
 
-  // Search domains.
-  const filteredCategories = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+  // Keep all domain cards visible.
+  // GlobalSearch handles knowledge discovery separately.
+  const filteredCategories = categories;
 
-    return categories.filter((category) =>
-      category.name.toLowerCase().includes(normalizedQuery),
-    );
-  }, [categories, query]);
+  // Filter featured lessons by selected category.
+  const filteredExplorations = useMemo(
+    () =>
+      explorations.filter(
+        (item) =>
+          activeCategory === "All" ||
+          item.type === activeCategory,
+      ),
+    [explorations, activeCategory],
+  );
 
-  // Search and filter featured lessons.
-  const filteredExplorations = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-
-    return explorations.filter((item) => {
-      const searchableContent = [
-        item.title,
-        item.description,
-        item.type,
-        ...item.tags,
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      const matchesQuery =
-        normalizedQuery.length === 0 ||
-        searchableContent.includes(normalizedQuery);
-
-      const matchesCategory =
-        activeCategory === "All" ||
-        item.type === activeCategory;
-
-      return matchesQuery && matchesCategory;
-    });
-  }, [explorations, query, activeCategory]);
-
-  // Generate filters from the available featured lessons.
+  // Generate filters from available featured lessons.
   const filterOptions = useMemo(
     () => [
       "All",
@@ -197,25 +177,41 @@ export default function HomeClient({
       </div>
 
       <header className="site-header">
-        <Link href="/" className="brand" aria-label="SystemVerse home">
+        <Link
+          href="/"
+          className="brand"
+          aria-label="SystemVerse home"
+        >
           <span className="brand-mark">
             <Atom size={22} strokeWidth={1.8} />
           </span>
+
           <span>
             SYSTEM<span className="brand-light">VERSE</span>
           </span>
         </Link>
 
-        <nav className={`nav-links ${mobileMenu ? "nav-open" : ""}`}>
-          <a href="#explore" onClick={() => setMobileMenu(false)}>
+        <nav
+          className={`nav-links ${mobileMenu ? "nav-open" : ""}`}
+        >
+          <a
+            href="#explore"
+            onClick={() => setMobileMenu(false)}
+          >
             Explore
           </a>
 
-          <a href="#domains" onClick={() => setMobileMenu(false)}>
+          <a
+            href="#domains"
+            onClick={() => setMobileMenu(false)}
+          >
             Knowledge domains
           </a>
 
-          <a href="#about" onClick={() => setMobileMenu(false)}>
+          <a
+            href="#about"
+            onClick={() => setMobileMenu(false)}
+          >
             About
           </a>
 
@@ -235,7 +231,7 @@ export default function HomeClient({
 
         <button
           className="mobile-toggle"
-          onClick={() => setMobileMenu(!mobileMenu)}
+          onClick={() => setMobileMenu((current) => !current)}
           aria-label="Toggle navigation"
           aria-expanded={mobileMenu}
         >
@@ -316,7 +312,9 @@ export default function HomeClient({
               </div>
             </div>
 
-            <span className="core-label">THE DIGITAL UNIVERSE</span>
+            <span className="core-label">
+              THE DIGITAL UNIVERSE
+            </span>
           </div>
 
           {systemNodes.map((node) => (
@@ -337,10 +335,12 @@ export default function HomeClient({
             className="connection-lines"
             viewBox="0 0 600 500"
             fill="none"
+            aria-hidden="true"
           >
             <path d="M90 130 L240 225 L450 130" />
             <path d="M240 225 L450 350" />
             <path d="M90 130 L150 350 L450 350" />
+
             <circle cx="240" cy="225" r="4" />
             <circle cx="90" cy="130" r="3" />
             <circle cx="450" cy="130" r="3" />
@@ -373,7 +373,9 @@ export default function HomeClient({
         </div>
 
         <div>
-          <strong>100<span>%</span></strong>
+          <strong>
+            100<span>%</span>
+          </strong>
           <span>Open knowledge vision</span>
         </div>
 
@@ -384,7 +386,10 @@ export default function HomeClient({
       </section>
 
       {/* KNOWLEDGE DOMAINS */}
-      <section className="section domains-section" id="domains">
+      <section
+        className="section domains-section"
+        id="domains"
+      >
         <div className="section-heading">
           <div>
             <div className="eyebrow">
@@ -402,20 +407,14 @@ export default function HomeClient({
             </p>
           </div>
 
-          <span className="section-index">01 — DOMAINS</span>
+          <span className="section-index">
+            01 — DOMAINS
+          </span>
         </div>
 
-        <div className="search-bar">
-          <Search size={19} />
-
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search systems, concepts, technologies..."
-            aria-label="Search knowledge domains and explorations"
-          />
-
-          <kbd>SEARCH</kbd>
+        {/* GLOBAL SEARCH */}
+        <div className="relative z-30 w-full">
+          <GlobalSearch />
         </div>
 
         <div className="domain-grid">
@@ -464,7 +463,10 @@ export default function HomeClient({
       </section>
 
       {/* FEATURED LESSONS */}
-      <section className="featured-section" id="explore">
+      <section
+        className="featured-section"
+        id="explore"
+      >
         <div className="section">
           <div className="section-heading">
             <div>
@@ -483,7 +485,9 @@ export default function HomeClient({
               </p>
             </div>
 
-            <span className="section-index">02 — FIELD NOTES</span>
+            <span className="section-index">
+              02 — FIELD NOTES
+            </span>
           </div>
 
           <div className="filter-row">
@@ -493,6 +497,7 @@ export default function HomeClient({
                 className={`filter-chip ${activeCategory === filter ? "active" : ""
                   }`}
                 onClick={() => setActiveCategory(filter)}
+                aria-pressed={activeCategory === filter}
               >
                 {filter}
               </button>

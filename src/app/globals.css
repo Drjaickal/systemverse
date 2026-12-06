@@ -1236,3 +1236,7 @@ input {
     transition-duration: 0.01ms !important;
   }
 }
+
+.search-bar-active {
+  border-color: var(--lime);
+}

@@ -19,15 +19,17 @@ export interface SearchResult extends SearchDocument {
 }
 
 function buildSearchDocuments(): SearchDocument[] {
-    const lessonDocuments: SearchDocument[] = getAllLessons().map((lesson) => ({
-        id: `lesson:${lesson.slug}`,
-        slug: lesson.slug,
-        title: lesson.title,
-        description: lesson.description,
-        type: "lesson",
-        domain: lesson.domain,
-        tags: lesson.tags,
-    }));
+    const lessonDocuments: SearchDocument[] = getAllLessons()
+        .filter((lesson) => lesson.status === "published")
+        .map((lesson) => ({
+            id: `lesson:${lesson.slug}`,
+            slug: lesson.slug,
+            title: lesson.title,
+            description: lesson.description,
+            type: "lesson",
+            domain: lesson.domain,
+            tags: lesson.tags,
+        }));
 
     const domainDocuments: SearchDocument[] = getAllDomains().map((domain) => ({
         id: `domain:${domain.slug}`,
