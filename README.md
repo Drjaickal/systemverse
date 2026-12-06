@@ -286,7 +286,7 @@ Please distinguish verified technical facts from simplified educational models, 
 [![GitHub](https://img.shields.io/badge/GitHub-Drjaickal-181717?logo=github)](https://github.com/Drjaickal)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?logo=linkedin)](https://www.linkedin.com/in/avijit-acharya-532a76209/)
 
-📧 **Email:** `YOUR_EMAIL_ADDRESS`
+📧 **Email:** `drjaickal12@gmail.com`
 
 </div>
 
