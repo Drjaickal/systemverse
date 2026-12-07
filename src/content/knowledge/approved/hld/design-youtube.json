@@ -1,0 +1,373 @@
+{
+  "id": "5a1f6065-16fc-48d5-8268-12e3b51f7d3f",
+  "document": {
+    "version": 1,
+    "metadata": {
+      "slug": "design-youtube",
+      "title": "Design YouTube: High-Level System Design",
+      "description": "Design a scalable video-sharing platform covering uploads, transcoding, storage, streaming, recommendations and global delivery.",
+      "category": "system-design",
+      "difficulty": "advanced",
+      "estimatedMinutes": 45,
+      "tags": [
+        "system-design",
+        "hld",
+        "video-streaming",
+        "distributed-systems",
+        "cdn"
+      ]
+    },
+    "problemStatement": "Design a global video-sharing platform where users can upload videos, process them into multiple resolutions, discover content, and stream videos reliably across devices and geographic regions. The system should support a large user base, high read traffic, variable video sizes and unpredictable traffic spikes.",
+    "requirements": {
+      "functional": [
+        {
+          "description": "Users can upload videos.",
+          "priority": "must-have"
+        },
+        {
+          "description": "The platform processes videos into multiple resolutions and formats.",
+          "priority": "must-have"
+        },
+        {
+          "description": "Users can stream videos with adaptive quality.",
+          "priority": "must-have"
+        },
+        {
+          "description": "Users can search for and discover videos.",
+          "priority": "must-have"
+        },
+        {
+          "description": "Users can like, comment on and subscribe to channels.",
+          "priority": "nice-to-have"
+        }
+      ],
+      "nonFunctional": [
+        {
+          "description": "Video playback should have low startup latency.",
+          "priority": "must-have"
+        },
+        {
+          "description": "The platform should scale horizontally.",
+          "priority": "must-have"
+        },
+        {
+          "description": "Uploaded video data should be durable.",
+          "priority": "must-have"
+        },
+        {
+          "description": "The system should tolerate individual service failures.",
+          "priority": "must-have"
+        }
+      ]
+    },
+    "capacityEstimation": {
+      "assumptions": [
+        "Illustrative assumption: 100 million daily active users.",
+        "Illustrative assumption: each active user watches 10 videos per day.",
+        "Illustrative assumption: average video watch duration is 10 minutes.",
+        "Illustrative assumption: average delivered video bitrate is 3 Mbps.",
+        "Illustrative assumption: 5 million video uploads per day.",
+        "Illustrative assumption: average original upload size is 500 MB.",
+        "Illustrative assumption: peak traffic is 3 times average traffic.",
+        "Illustrative assumption: CDN cache hit ratio is 95 percent.",
+        "Illustrative assumption: transcoded outputs consume twice the original upload volume."
+      ],
+      "estimates": [
+        {
+          "metric": "Daily video views",
+          "value": "100 million users × 10 views = 1 billion views/day."
+        },
+        {
+          "metric": "Average playback starts",
+          "value": "1 billion / 86,400 = approximately 11,574 starts/second."
+        },
+        {
+          "metric": "Peak playback starts",
+          "value": "At a 3x peak factor: approximately 34,722 starts/second."
+        },
+        {
+          "metric": "Average concurrent viewers",
+          "value": "1 billion views × 600 seconds / 86,400 seconds = approximately 6.94 million concurrent viewers."
+        },
+        {
+          "metric": "Peak concurrent viewers",
+          "value": "At a 3x peak factor: approximately 20.83 million concurrent viewers."
+        },
+        {
+          "metric": "Average playback bandwidth",
+          "value": "6.94 million concurrent viewers × 3 Mbps = approximately 20.83 Tbps."
+        },
+        {
+          "metric": "Peak playback bandwidth",
+          "value": "At a 3x peak factor: approximately 62.5 Tbps."
+        },
+        {
+          "metric": "Daily original upload volume",
+          "value": "5 million × 500 MB = approximately 2.5 PB/day."
+        },
+        {
+          "metric": "Average upload rate",
+          "value": "5 million / 86,400 = approximately 58 uploads/second."
+        },
+        {
+          "metric": "Average upload ingress bandwidth",
+          "value": "2.5 PB/day / 86,400 = approximately 28.9 GB/second or 231.5 Gbps."
+        },
+        {
+          "metric": "Peak upload ingress bandwidth",
+          "value": "At a 3x peak factor: approximately 694 Gbps."
+        },
+        {
+          "metric": "Original storage growth",
+          "value": "Approximately 75 PB over 30 days, excluding replication and deletion."
+        },
+        {
+          "metric": "Processed media storage growth",
+          "value": "Assuming transcoded variants consume 2x original upload volume: approximately 5 PB/day."
+        },
+        {
+          "metric": "Combined media storage growth",
+          "value": "Approximately 7.5 PB/day or 225 PB over 30 days, before replication and retention policies."
+        },
+        {
+          "metric": "Estimated CDN origin bandwidth",
+          "value": "At a 95 percent cache hit ratio, approximately 5 percent of average playback bandwidth reaches the origin: approximately 1.04 Tbps."
+        }
+      ]
+    },
+    "architecture": {
+      "overview": "Use a service-oriented architecture. API Gateway routes client requests to authentication, video metadata, upload, search and engagement services. Video uploads enter object storage and an asynchronous processing pipeline. Transcoded outputs are stored in object storage and distributed through a CDN. Metadata and engagement data are stored separately according to their access patterns.",
+      "components": [
+        {
+          "name": "API Gateway",
+          "responsibility": "Routes requests, applies rate limits and performs request-level validation."
+        },
+        {
+          "name": "Authentication Service",
+          "responsibility": "Authenticates users and manages identity and access permissions."
+        },
+        {
+          "name": "Video Service",
+          "responsibility": "Manages video metadata, publishing status and ownership."
+        },
+        {
+          "name": "Upload Service",
+          "responsibility": "Creates upload sessions and manages resumable video uploads."
+        },
+        {
+          "name": "Transcoding Workers",
+          "responsibility": "Convert uploaded videos into multiple resolutions and streaming formats."
+        },
+        {
+          "name": "Object Storage",
+          "responsibility": "Stores original uploads, processed video segments, thumbnails and other media assets."
+        },
+        {
+          "name": "CDN",
+          "responsibility": "Caches and delivers video segments close to viewers."
+        },
+        {
+          "name": "Search Service",
+          "responsibility": "Indexes searchable video metadata and processes discovery queries."
+        },
+        {
+          "name": "Recommendation Service",
+          "responsibility": "Ranks candidate videos using viewing history and relevance signals."
+        }
+      ],
+      "dataFlow": [
+        "A creator requests an upload session through the API Gateway.",
+        "The Upload Service authorizes the request and provides an upload destination.",
+        "The client uploads video data to object storage.",
+        "An upload-completed event is published to a message queue.",
+        "Transcoding workers process the original video asynchronously.",
+        "Processed video segments and thumbnails are stored in object storage.",
+        "The Video Service updates metadata and publishing status.",
+        "The CDN distributes video segments to viewers.",
+        "The client uses adaptive bitrate streaming to select suitable video quality."
+      ]
+    },
+    "apiDesign": [
+      {
+        "method": "POST",
+        "endpoint": "/v1/uploads",
+        "description": "Create a new video upload session."
+      },
+      {
+        "method": "POST",
+        "endpoint": "/v1/videos",
+        "description": "Register video metadata and initiate publishing."
+      },
+      {
+        "method": "GET",
+        "endpoint": "/v1/videos/{videoId}",
+        "description": "Retrieve video metadata and playback information."
+      },
+      {
+        "method": "GET",
+        "endpoint": "/v1/search?q={query}",
+        "description": "Search published videos using a query."
+      },
+      {
+        "method": "POST",
+        "endpoint": "/v1/videos/{videoId}/likes",
+        "description": "Register a user's like on a video."
+      }
+    ],
+    "deepDives": [
+      {
+        "id": "video-processing",
+        "title": "Distributed Video Transcoding and Processing Pipeline",
+        "content": "Video transcoding converts an uploaded original video into multiple encoded renditions optimized for different devices, network conditions and screen resolutions. This workload is CPU and GPU intensive, so it should run asynchronously on a horizontally scalable worker infrastructure rather than inside the synchronous upload request path.\n\nAfter the upload validation stage succeeds, the processing orchestrator creates a transcoding workflow associated with the video identifier and processing version. It determines the required output profiles based on source resolution, frame rate, aspect ratio, codec support and product requirements. The workflow creates individual jobs for encoding renditions, thumbnail generation, metadata extraction and packaging. Job creation must be idempotent so that repeated events do not generate duplicate processing work.\n\nA durable queue distributes processing jobs to worker pools. CPU workers handle general encoding tasks, while GPU workers can accelerate supported encoding operations using hardware codecs. The scheduler selects workers according to codec support, available CPU or GPU capacity, memory, job priority and workload characteristics. Hardware acceleration is not automatically faster or cheaper for every codec or workload, so the platform should benchmark quality, throughput and cost before selecting a worker type.\n\nAn illustrative adaptive bitrate ladder may include 240p, 360p, 480p, 720p, 1080p and 4K renditions when the source quality supports them. Each rendition specifies target resolution, video codec, bitrate range, frame rate and audio profile. The encoder can use FFmpeg with suitable software or hardware encoding backends. The system should avoid upscaling low-resolution sources into misleading higher-quality variants.\n\nFor adaptive streaming, encoded renditions are packaged into HLS and DASH compatible media segments and manifests. Segment boundaries and keyframe placement should be aligned across renditions so that playback clients can switch quality levels without unnecessary playback disruption. The system stores media segments and manifests using deterministic object paths that include the video identifier, processing version and rendition profile.\n\nProcessing jobs use explicit states such as QUEUED, RUNNING, SUCCEEDED, RETRYING and FAILED. Workers periodically report progress and heartbeats. If a worker crashes or becomes unavailable, its unfinished job can be requeued after its lease expires. Retry policies use bounded attempts and exponential backoff with jitter for transient failures. Invalid input media and permanent encoding failures should not be retried indefinitely; they should be recorded with diagnostic information and routed to a dead-letter queue.\n\nWorkers must be idempotent. A repeated job should not corrupt an already completed rendition or publish conflicting manifests. Temporary outputs are written to staging locations and validated before being promoted to their final versioned paths. The workflow marks a video READY only after all required renditions and manifests have passed validation and the publication metadata has been committed. Partial output must not be exposed as a complete video.\n\nThe processing platform monitors queue depth, queue age, worker utilization, encoding duration, failure rates, retry counts, GPU memory pressure and output validation failures. Autoscaling can use queue backlog and processing latency rather than CPU utilization alone. Per-video and per-user quotas, job priorities and fair scheduling prevent a small number of large uploads from monopolizing the worker fleet. Old processing versions and abandoned temporary artifacts can be removed through lifecycle policies after ensuring they are no longer referenced.",
+        "keyPoints": [
+          "Run transcoding asynchronously outside the upload request path.",
+          "Create idempotent processing workflows for each video and processing version.",
+          "Use durable queues to distribute independent encoding and packaging jobs.",
+          "Scale CPU and GPU worker pools according to workload and codec support.",
+          "Generate an adaptive bitrate ladder only up to the source video's supported quality.",
+          "Use FFmpeg or equivalent encoding tools with benchmarked codec profiles.",
+          "Align keyframes and segment boundaries across adaptive streaming renditions.",
+          "Package media into HLS and DASH manifests and segments.",
+          "Use explicit job states, worker heartbeats and lease expiration.",
+          "Apply bounded retries, exponential backoff and dead-letter queues.",
+          "Write outputs to staging locations and validate before publishing.",
+          "Monitor queue age, encoding latency, worker utilization and failure rates."
+        ]
+      },
+      {
+        "id": "video-storage",
+        "title": "Distributed Video Storage and Database Architecture",
+        "content": "A video platform must separate large media objects from structured application metadata. Original uploads, transcoded renditions, thumbnails, HLS segments and DASH segments belong in durable object storage. A relational database stores metadata and references to these objects rather than storing the video binaries themselves.\n\nThe Video Metadata Service manages video records, ownership, visibility, publication state, duration, dimensions, timestamps and processing status. A video record can contain a unique video identifier, owner identifier, title, description, visibility setting, processing state, source object key and current processing version. Metadata updates should use transactional consistency within the database so that invalid state transitions and conflicting updates are prevented.\n\nObject storage uses deterministic, version-aware object keys. An illustrative layout is videos/{videoId}/original/{uploadVersion}/source, videos/{videoId}/renditions/{processingVersion}/{profile}/index.m3u8, videos/{videoId}/renditions/{processingVersion}/{profile}/segment-00001.ts and videos/{videoId}/thumbnails/{processingVersion}/thumbnail.jpg. Object keys should not expose private user information. Versioned paths prevent a new transcoding attempt from accidentally overwriting media currently being served to viewers.\n\nThe relational database can use a Videos table containing video_id, owner_id, title, description, visibility, processing_status, duration_seconds, source_object_key, processing_version, created_at and updated_at. An UploadSessions table tracks upload_id, video_id, owner_id, session_status, idempotency_key, expected_size, uploaded_size and expiration_time. A VideoRenditions table records video_id, processing_version, profile, codec, resolution, bitrate, manifest_object_key and rendition_status. A separate ownership and authorization model determines which users can access private or restricted videos.\n\nImportant indexes include a unique index on video_id, a composite index on owner_id and created_at for creator libraries, an index on processing_status and created_at for background processing workflows, and a unique constraint on video_id, processing_version and profile in the renditions table. Idempotency keys should have a uniqueness constraint within their appropriate owner or request scope. Indexes should be selected according to actual query patterns and validated using query plans.\n\nAs the metadata dataset grows, partitioning can be considered for high-volume tables such as playback events and processing history. Time-based partitioning is useful for append-heavy event records, while hash partitioning by video_id can distribute records across partitions for suitable workloads. Partitioning should not be introduced without measuring data volume, query patterns, maintenance overhead and database capabilities. Frequently accessed metadata can be cached using a distributed cache, with explicit invalidation or version-based cache keys to prevent stale publication and visibility information.\n\nThe object storage layer should provide durability, lifecycle management and configurable replication. Original media may use a durable storage tier, while frequently accessed renditions can use storage policies optimized for delivery. Incomplete multipart uploads, abandoned temporary files and expired processing artifacts should be removed through scheduled cleanup policies. Retention and deletion workflows must account for legal requirements, user deletion requests, derived renditions, thumbnails and cached copies.\n\nDatabase replication can support read scaling and regional availability, but replicas may lag behind the primary. Critical writes and state transitions should use the primary database or an appropriate consistency mechanism. Backups, point-in-time recovery, restore testing and object storage recovery procedures are essential. A metadata record must not point to an object that has not been durably committed, and an object should not become publicly accessible until its associated metadata and processing state are ready.\n\nThe design must handle partial failures between database operations and object storage operations. Use explicit lifecycle states, idempotent operations, reconciliation jobs and the transactional outbox pattern where database changes need to trigger asynchronous processing. A reconciliation worker can periodically detect orphaned objects, missing referenced objects and incomplete metadata workflows. This keeps the metadata database and media storage consistent over time.",
+        "keyPoints": [
+          "Store video binaries and media segments in object storage, not relational database rows.",
+          "Keep ownership, visibility, processing state and media references in relational metadata.",
+          "Use version-aware deterministic object keys for originals and transcoded renditions.",
+          "Model upload sessions and individual renditions as separate records.",
+          "Design indexes around creator libraries, processing queues and video lookups.",
+          "Consider partitioning only after measuring query patterns and data volume.",
+          "Use caching carefully for frequently accessed metadata and authorization information.",
+          "Apply lifecycle policies to incomplete uploads and temporary processing artifacts.",
+          "Use database replication, backups and tested recovery procedures.",
+          "Use reconciliation jobs to detect orphaned objects and missing media references.",
+          "Keep private media inaccessible until publication and authorization checks succeed."
+        ]
+      },
+
+      {
+        "id": "video-delivery",
+        "title": "Video Streaming and CDN",
+        "content": "Use adaptive bitrate streaming with segmented media delivery. A player chooses an appropriate bitrate based on available bandwidth and playback conditions. CDN edge locations cache frequently accessed segments and reduce origin traffic.",
+        "keyPoints": [
+          "Use HLS or MPEG-DASH.",
+          "Cache popular video segments near viewers.",
+          "Support multiple resolutions and bitrates.",
+          "Use origin protection and cache policies."
+        ]
+      },
+      {
+        "id": "scaling-and-reliability",
+        "title": "Scaling and Reliability",
+        "content": "Scale stateless API services horizontally. Partition high-volume metadata and engagement workloads according to access patterns. Use queue backpressure, timeouts, retries with limits, circuit breakers and observability to prevent cascading failures.",
+        "keyPoints": [
+          "Monitor queue lag and worker throughput.",
+          "Protect downstream services.",
+          "Design for partial failures.",
+          "Measure playback startup time and rebuffering."
+        ]
+      },
+      {
+        "id": "video-upload-architecture",
+        "title": "Production-Grade Video Upload Architecture",
+        "content": "The video upload workflow begins when an authenticated client requests a new upload session. The Upload Service validates the user's identity, permissions, storage quota, requested file size and supported media format. It also accepts an idempotency key so that retries of the same logical request do not create multiple upload sessions.\n\nThe service creates an upload session with a unique identifier and an initial state of CREATED. It generates short-lived, narrowly scoped signed upload URLs or multipart upload instructions. The client uploads video chunks directly to object storage rather than sending the entire video through the application server. This reduces application server bandwidth and allows storage infrastructure to handle large file transfers.\n\nFor resumable uploads, the client records the upload session identifier and completed part information. If connectivity is interrupted, the client can query the upload service for the session state and resume from the missing parts instead of uploading the entire file again. Multipart uploads use part numbers and checksums to validate individual chunks. The service enforces maximum file size, allowed part sizes, session expiration and upload ownership.\n\nAfter all parts have been uploaded, the client requests finalization. The Upload Service verifies the uploaded parts, expected object size and checksums before completing the multipart upload. It transitions the session to UPLOADED and records the original object location and metadata. A separate validation stage checks the actual media container, codec, duration, dimensions and file integrity. The system must not trust the filename or MIME type supplied by the client.\n\nOnce validation succeeds, the system changes the video processing state to VALIDATED and publishes a VideoUploaded event to a durable message queue using a reliable database-outbox pattern. This prevents a database update from succeeding while event publication silently fails. Consumers process events idempotently because queues may deliver messages more than once. Failed processing attempts use bounded retries and eventually move to a dead-letter queue for investigation.\n\nThe upload session lifecycle can include CREATED, UPLOADING, UPLOADED, VALIDATING, VALIDATED, PROCESSING, READY and FAILED. State transitions must be validated to prevent invalid transitions, duplicate finalization and accidental publication of incomplete videos. Temporary upload sessions and abandoned multipart objects are cleaned up using expiration policies and background cleanup jobs.\n\nSecurity controls include short-lived signed URLs, least-privilege storage permissions, upload ownership validation, rate limiting, quota enforcement, checksum verification and malware or malicious media inspection. Signed URLs must not expose permanent storage credentials. The original video remains private until processing and publication policies allow it to become available.",
+        "keyPoints": [
+          "Upload videos directly to object storage using short-lived signed URLs.",
+          "Use resumable multipart uploads for large files and unreliable networks.",
+          "Use idempotency keys to prevent duplicate upload sessions.",
+          "Verify checksums, object size and actual media format during finalization.",
+          "Model upload and processing as explicit state machines.",
+          "Use a transactional outbox to reliably publish VideoUploaded events.",
+          "Make queue consumers idempotent and use retries with dead-letter queues.",
+          "Clean up expired sessions and incomplete multipart uploads.",
+          "Enforce authorization, quotas, rate limits and private-by-default storage."
+        ]
+      }
+    ],
+    "tradeoffs": [
+      {
+        "decision": "Object storage instead of database BLOB storage",
+        "alternatives": [
+          "Store media files in relational database BLOBs.",
+          "Store media in object storage."
+        ],
+        "rationale": "Object storage is better suited to large media objects and integrates naturally with CDN delivery. Metadata remains easier to query in a database."
+      },
+      {
+        "decision": "Asynchronous transcoding",
+        "alternatives": [
+          "Transcode synchronously during upload.",
+          "Process uploads through background workers."
+        ],
+        "rationale": "Background processing prevents long-running transcoding jobs from blocking upload requests and allows independent worker scaling."
+      },
+      {
+        "decision": "CDN-based video delivery",
+        "alternatives": [
+          "Serve every video directly from origin storage.",
+          "Distribute video segments through CDN edge locations."
+        ],
+        "rationale": "CDNs reduce origin load and improve delivery latency for geographically distributed viewers, at the cost of cache invalidation and storage complexity."
+      }
+    ],
+    "interviewFollowUps": [
+      {
+        "question": "Why should video transcoding be asynchronous?",
+        "answer": "Transcoding is resource-intensive and may take significant time. Background workers let upload requests finish quickly and allow processing capacity to scale independently.",
+        "difficulty": "beginner"
+      },
+      {
+        "question": "How would you reduce video startup latency?",
+        "answer": "Use CDN edge caching, efficient manifests, suitable initial bitrate selection, geographically distributed delivery and optimized player buffering strategies.",
+        "difficulty": "intermediate"
+      },
+      {
+        "question": "How would you handle a sudden viral video?",
+        "answer": "Use CDN caching, origin shielding, request coalescing, autoscaling for metadata services and capacity-aware protection of backend dependencies.",
+        "difficulty": "advanced"
+      },
+      {
+        "question": "How would you prevent duplicate video processing?",
+        "answer": "Assign stable processing job identifiers, use idempotency keys, track job states and make worker operations safe to retry.",
+        "difficulty": "advanced"
+      }
+    ],
+    "references": [
+      {
+        "title": "Amazon S3 Documentation",
+        "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+        "sourceType": "official-documentation"
+      },
+      {
+        "title": "Google Cloud CDN Documentation",
+        "url": "https://cloud.google.com/cdn/docs",
+        "sourceType": "official-documentation"
+      },
+      {
+        "title": "HTTP Live Streaming Documentation",
+        "url": "https://developer.apple.com/streaming/",
+        "sourceType": "official-documentation"
+      }
+    ],
+    "provenance": {
+      "origin": "curated"
+    },
+    "review": {
+      "status": "approved",
+      "reviewedBy": "SystemVerse Maintainer",
+      "reviewedAt": "2026-12-07T11:12:12.054Z",
+      "reviewNotes": "Initial workflow test. Technical content requires a full human review before publication."
+    }
+  },
+  "status": "draft",
+  "createdAt": "2026-12-07T11:06:01.840Z",
+  "updatedAt": "2026-12-07T11:12:12.055Z"
+}
