@@ -23,6 +23,26 @@ export const provenanceSchema = z.object({
     generatedAt: z.string().datetime().optional(),
 });
 
+export const technicalReviewItemSchema = z.object({
+    decision: z.enum([
+        "pass",
+        "needs-revision",
+        "not-applicable",
+    ]),
+    notes: z.string().trim().min(10),
+});
+
+export const technicalReviewSchema = z.object({
+    requirements: technicalReviewItemSchema,
+    capacityEstimation: technicalReviewItemSchema,
+    architecture: technicalReviewItemSchema,
+    apiAndDataModel: technicalReviewItemSchema,
+    reliabilityAndSecurity: technicalReviewItemSchema,
+    tradeoffs: technicalReviewItemSchema,
+    references: technicalReviewItemSchema,
+    interviewReadiness: technicalReviewItemSchema,
+});
+
 export const reviewSchema = z.object({
     status: z.enum([
         "draft",
@@ -33,6 +53,9 @@ export const reviewSchema = z.object({
     reviewedBy: z.string().optional(),
     reviewedAt: z.string().datetime().optional(),
     reviewNotes: z.string().optional(),
+
+    // Optional for existing drafts; mandatory for publication.
+    technicalReview: technicalReviewSchema.optional(),
 });
 
 export const referenceSchema = z.object({
@@ -51,6 +74,10 @@ export type KnowledgeProvenance = z.infer<
 
 export type KnowledgeReview = z.infer<
     typeof reviewSchema
+>;
+
+export type TechnicalReview = z.infer<
+    typeof technicalReviewSchema
 >;
 
 export type KnowledgeReference = z.infer<

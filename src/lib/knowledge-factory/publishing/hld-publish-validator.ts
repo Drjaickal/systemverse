@@ -1,3 +1,4 @@
+
 import type { HLDDocument } from "../schemas/hld.schema";
 
 export interface HLDPublishValidation {
@@ -5,11 +6,21 @@ export interface HLDPublishValidation {
     errors: string[];
 }
 
+const REQUIRED_REVIEW_CRITERIA = [
+    "requirements",
+    "capacityEstimation",
+    "architecture",
+    "apiAndDataModel",
+    "reliabilityAndSecurity",
+    "tradeoffs",
+    "references",
+    "interviewReadiness",
+] as const;
+
 export function validateHLDForPublishing(
     document: HLDDocument,
 ): HLDPublishValidation {
     const errors: string[] = [];
-
     const review = document.review;
 
     if (review.status !== "approved") {
@@ -26,6 +37,37 @@ export function validateHLDForPublishing(
 
     if (!review.reviewNotes?.trim()) {
         errors.push("Review notes are missing.");
+    }
+
+    const technicalReview = review.technicalReview;
+
+    if (!technicalReview) {
+        errors.push(
+            "Technical review checklist is required before publication.",
+        );
+    } else {
+        for (const criterion of REQUIRED_REVIEW_CRITERIA) {
+            const item = technicalReview[criterion];
+
+            if (!item) {
+                errors.push(
+                    `Technical review criterion is missing: ${criterion}.`,
+                );
+                continue;
+            }
+
+            if (item.decision === "needs-revision") {
+                errors.push(
+                    `Technical review requires revision: ${criterion}.`,
+                );
+            }
+
+            if (item.notes.trim().length < 10) {
+                errors.push(
+                    `Technical review notes are insufficient: ${criterion}.`,
+                );
+            }
+        }
     }
 
     if (document.references.length === 0) {
