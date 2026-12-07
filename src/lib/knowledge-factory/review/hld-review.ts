@@ -1,10 +1,14 @@
-import { mkdir, rename } from "node:fs/promises";
+
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { TechnicalReview } from "../schemas/common.schema";
+import { technicalReviewSchema } from "../schemas/common.schema";
 import {
     getAllHLDDrafts,
     type StoredHLDDraft,
 } from "../storage/draft-reader";
+import { validateHLDForPublishing } from "../publishing/hld-publish-validator";
 
 export type HLDReviewDecision = "approved" | "rejected";
 
@@ -13,6 +17,7 @@ export interface HLDReviewInput {
     decision: HLDReviewDecision;
     reviewedBy: string;
     reviewNotes: string;
+    technicalReview: TechnicalReview;
 }
 
 const ROOT = path.join(
@@ -44,6 +49,27 @@ export async function reviewHLDDraft(
         throw new Error("Invalid review decision.");
     }
 
+    const checklist = technicalReviewSchema.safeParse(
+        input.technicalReview,
+    );
+
+    if (!checklist.success) {
+        throw new Error(
+            `Invalid technical review checklist: ${checklist.error.message}`,
+        );
+    }
+
+    if (
+        input.decision === "approved" &&
+        Object.entries(checklist.data).some(
+            ([, item]) => item.decision === "needs-revision",
+        )
+    ) {
+        throw new Error(
+            "Cannot approve an HLD with outstanding revision requirements.",
+        );
+    }
+
     const drafts = await getAllHLDDrafts();
     const draft = drafts.find((item) => item.id === input.draftId);
 
@@ -51,22 +77,7 @@ export async function reviewHLDDraft(
         throw new Error(`Draft not found: ${input.draftId}`);
     }
 
-    const source = path.join(
-        DRAFT_DIRECTORY,
-        `${draft.document.metadata.slug}.json`,
-    );
-
-    const destinationDirectory =
-        input.decision === "approved"
-            ? APPROVED_DIRECTORY
-            : REJECTED_DIRECTORY;
-
-    await mkdir(destinationDirectory, { recursive: true });
-
-    const destination = path.join(
-        destinationDirectory,
-        `${draft.document.metadata.slug}.json`,
-    );
+    const now = new Date().toISOString();
 
     const reviewedDraft: StoredHLDDraft = {
         ...draft,
@@ -76,23 +87,52 @@ export async function reviewHLDDraft(
                 ...draft.document.review,
                 status: input.decision,
                 reviewedBy: input.reviewedBy.trim(),
-                reviewedAt: new Date().toISOString(),
+                reviewedAt: now,
                 reviewNotes: input.reviewNotes.trim(),
+                technicalReview: checklist.data,
             },
         },
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
     };
 
-    // Write reviewed metadata before moving the file.
-    const { writeFile } = await import("node:fs/promises");
+    if (input.decision === "approved") {
+        const validation = validateHLDForPublishing(
+            reviewedDraft.document,
+        );
+
+        if (!validation.eligible) {
+            throw new Error(
+                `HLD approval failed:\n${validation.errors.join("\n")}`,
+            );
+        }
+    }
+
+    const destinationDirectory =
+        input.decision === "approved"
+            ? APPROVED_DIRECTORY
+            : REJECTED_DIRECTORY;
+
+    await mkdir(destinationDirectory, { recursive: true });
+
+    const filename = `${draft.document.metadata.slug}.json`;
+    const source = path.join(DRAFT_DIRECTORY, filename);
+    const destination = path.join(destinationDirectory, filename);
 
     await writeFile(
-        source,
+        destination,
         JSON.stringify(reviewedDraft, null, 2),
-        { encoding: "utf8" },
+        {
+            encoding: "utf8",
+            flag: "wx",
+        },
     );
 
-    await rename(source, destination);
+    try {
+        await unlink(source);
+    } catch (error) {
+        await unlink(destination).catch(() => undefined);
+        throw error;
+    }
 
     return reviewedDraft;
 }
